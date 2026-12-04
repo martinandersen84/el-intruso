@@ -1,6 +1,6 @@
 # El Intruso
 
-Juego de grupo: todos reciben la misma palabra menos uno, el intruso, que tiene que disimular. Cada jugador usa su propio móvil.
+Juego de grupo: todos reciben la misma palabra menos uno, el intruso, que tiene que disimular. Se puede jugar cada uno con su móvil o pasándose un solo móvil.
 
 Se juega en **https://intruso.martinandersen.es**.
 
@@ -8,7 +8,7 @@ Se juega en **https://intruso.martinandersen.es**.
 
 1. Una persona entra en la web, pulsa **Crear partida**, escribe su nombre y marca los temas con los que jugar. Le salen un código de 6 números y un QR.
 2. Los demás escanean el QR con la cámara del móvil (se abre la web lista para poner el nombre y entrar) o pulsan **Unirme a una partida** y escriben el código.
-3. Con 3 o más jugadores, quien creó la partida pulsa **Empezar**. Cada uno toca su tarjeta para ver su palabra; el intruso ve «Eres el intruso».
+3. Con 3 o más jugadores, quien creó la partida pulsa **Empezar**. Cada uno toca su tarjeta para ver su palabra; el intruso ve «Eres el intruso». La tarjeta se tapa sola a los 3 segundos y se puede volver a mirar.
 4. Por turnos, cada uno dice algo relacionado con la palabra sin decirla. La web indica quién empieza.
 5. Quien creó la partida abre la votación y cada uno vota en su móvil quién cree que es el intruso. Cuando han votado todos, sale el resultado.
 
@@ -16,7 +16,9 @@ Se juega en **https://intruso.martinandersen.es**.
 
 Se pueden jugar varias partidas a la vez, cada una con su código. Quien entra a mitad de una ronda juega desde la siguiente. Si alguien cierra el móvil y vuelve a abrir la web, sigue en su partida. Las instrucciones completas están en la propia web.
 
-También está el modo original, **un solo móvil** que pasa de mano en mano (`un-movil.php`), que usa la lista general.
+### Con un solo móvil
+
+En el menú, **Jugar con un solo móvil**: se escriben los nombres y se marcan los temas, y el móvil va pasando de mano en mano. Cada uno pulsa «Soy …» y mira su palabra a solas (también se tapa a los 3 segundos); después se habla por turnos, empezando por quien diga la pantalla, y para votar cada uno vota en secreto y pasa el móvil. Los puntos son los mismos que con varios móviles. La partida se guarda en el propio navegador, así que se puede cerrar y seguir luego; al servidor solo se le piden las palabras de los temas.
 
 ## Palabras y temas
 
@@ -37,10 +39,10 @@ Star Wars
 
 ## Archivos
 
-- `index.php`, `app.js`, `estilos.css`: la web del juego con varios móviles. Las páginas piden `app.js`, `qr.js` y `estilos.css` con su fecha de cambio (`?v=...`), para que al subir una versión nueva ni el navegador ni Cloudflare sirvan la copia vieja.
-- `api.php`: guarda las partidas y responde a los móviles. Cada partida es un archivo JSON en `partidas/`; no hay base de datos.
+- `index.php`, `app.js`, `estilos.css`: la web del juego, con varios móviles y con uno solo. Está pensada para el móvil: cada pantalla cabe entera sin desplazarse (salvo las instrucciones o con muchos jugadores). Las páginas piden `app.js`, `qr.js`, `estilos.css` y `favicon.svg` con su fecha de cambio (`?v=...`), para que al subir una versión nueva ni el navegador ni Cloudflare sirvan la copia vieja.
+- `api.php`: guarda las partidas y responde a los móviles. Cada partida es un archivo JSON en `partidas/`; no hay base de datos. Con un solo móvil solo se usa para pedir las palabras (`palabras`).
 - `qr.js`: generador de códigos QR propio, sin librerías externas.
-- `un-movil.php`: el juego con un solo móvil.
+- `favicon.svg`: el icono de la web.
 - `editar.php`: editor de las listas de palabras, con contraseña.
 - `lib.php`: funciones comunes.
 - `palabras/`: las listas de palabras.

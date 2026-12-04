@@ -1,5 +1,5 @@
 # Música
-# Cantantes, grupos, canciones, instrumentos y estilos.
+# Cantantes, grupos, canciones e instrumentos.
 ABBA
 AC/DC
 Acordeón

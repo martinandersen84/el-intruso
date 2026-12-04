@@ -37,47 +37,51 @@ if ($texto === null) $texto = implode("\n", $palabras);
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#1a1240">
+    <meta name="robots" content="noindex">
     <title>El Intruso · Editar palabras</title>
+    <link rel="icon" type="image/svg+xml" href="<?= e(conVersion('favicon.svg')) ?>">
     <link rel="stylesheet" href="<?= e(conVersion('estilos.css')) ?>">
 </head>
 <body>
-    <h1>El Intruso</h1>
-    <div class="container">
-        <h2>Editar palabras</h2>
+<div class="app pagina">
+    <header class="cabecera">
+        <a href="./" class="cab-boton"><span class="flecha" aria-hidden="true">‹</span> Volver</a>
+        <div class="cab-titulo">Editar palabras</div>
+    </header>
+    <main class="cuerpo-pagina">
         <?php if (isset($_GET['guardado'])): ?>
-            <div class="aviso aviso-ok">Palabras guardadas (<?= count($palabras) ?>).</div>
+            <p class="nota-ok">Palabras guardadas (<?= count($palabras) ?>).</p>
         <?php endif; ?>
         <?php if ($error !== ''): ?>
-            <div class="aviso aviso-error"><?= e($error) ?></div>
+            <p class="nota-error"><?= e($error) ?></p>
         <?php endif; ?>
         <?php if (!$editor_activo): ?>
-            <div class="aviso aviso-error">Para editar, pon la contraseña en config.php (mira config.example.php).</div>
+            <p class="nota-error">Para editar, pon la contraseña en config.php (mira config.example.php).</p>
         <?php endif; ?>
         <?php if (!$listas): ?>
-            <div class="aviso aviso-error">No hay listas: falta la carpeta palabras con sus archivos .txt.</div>
+            <p class="nota-error">No hay listas: falta la carpeta palabras con sus archivos .txt.</p>
         <?php else: ?>
             <form method="get">
-                <label class="campo" for="lista">Lista</label>
-                <select id="lista" name="lista" class="textInput" onchange="this.form.submit()">
+                <label class="etiqueta" for="lista">Tema</label>
+                <select id="lista" name="lista" class="entrada" onchange="this.form.submit()">
                     <?php foreach ($listas as $id => $nombre): ?>
                         <option value="<?= e($id) ?>"<?= $id === $lista ? ' selected' : '' ?>><?= e($nombre) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <noscript><button type="submit" class="btn btn-gray">Ver esta lista</button></noscript>
+                <noscript><button type="submit" class="boton fantasma peque">Ver este tema</button></noscript>
             </form>
-            <p class="suave centro"><?= count($palabras) ?> palabras. Una por línea; al guardar se quitan las repetidas y se ordenan.</p>
+            <p class="nota"><?= count($palabras) ?> palabras. Una por línea; al guardar se quitan las repetidas y se ordenan.</p>
             <form method="post">
                 <input type="hidden" name="lista" value="<?= e($lista) ?>">
-                <textarea class="palabras" name="nuevas_palabras"><?= e($texto) ?></textarea>
-                <input type="password" name="clave" class="textInput" style="margin-top: 10px" placeholder="Contraseña" autocomplete="current-password" required>
-                <div class="btn-container">
-                    <button type="submit" class="btn btn-main"<?= $editor_activo ? '' : ' disabled' ?>>Guardar</button>
-                    <a href="./" class="btn btn-gray">Volver</a>
-                </div>
+                <textarea class="entrada" name="nuevas_palabras" aria-label="Palabras, una por línea"><?= e($texto) ?></textarea>
+                <input type="password" name="clave" class="entrada" placeholder="Contraseña" autocomplete="current-password" aria-label="Contraseña" required>
+                <button type="submit" class="boton"<?= $editor_activo ? '' : ' disabled' ?>>Guardar</button>
             </form>
-            <p class="suave">Para añadir un tema nuevo, sube a la carpeta <code>palabras</code> un archivo <code>.txt</code> cuya primera línea sea <code># Nombre del tema</code>.</p>
+            <p class="nota">Para añadir un tema nuevo, sube a la carpeta <code>palabras</code> un archivo <code>.txt</code> cuya primera línea sea <code># Nombre del tema</code> y la segunda, <code># Una descripción corta</code>.</p>
         <?php endif; ?>
-    </div>
+    </main>
+</div>
 </body>
 </html>

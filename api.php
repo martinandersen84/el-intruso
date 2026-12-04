@@ -448,6 +448,13 @@ switch ($accion) {
         }
         responder(['listas' => $listas]);
 
+    case 'palabras':     // para jugar con un solo móvil: las palabras de los temas elegidos,
+                         // [tema => palabras]; el navegador elige el tema y la palabra
+        $temas = temasValidos($entrada['temas'] ?? []) ?: [LISTA_GENERAL];
+        $listas = listasDeLaPartida($temas) ?: listasDeLaPartida([LISTA_GENERAL]);
+        if (!$listas) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
+        responder(['listas' => $listas]);
+
     case 'crear':
         $nombre = limpiarNombre($entrada['nombre'] ?? '');
         $temas = temasValidos($entrada['temas'] ?? [LISTA_GENERAL]) ?: [LISTA_GENERAL];
