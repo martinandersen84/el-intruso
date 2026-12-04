@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Intruso</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <h1>El Intruso</h1>
+    <div class="container">
+        <div id="error" class="aviso aviso-error hidden" role="alert"></div>
+
+        <!-- Inicio: crear o unirse -->
+        <section id="inicio">
+            <p class="suave centro">Todos tienen la misma palabra menos uno: el intruso. Cada uno juega con su móvil.</p>
+            <input id="nombre" type="text" class="textInput" maxlength="20" placeholder="Tu nombre" autocomplete="nickname">
+            <button id="crear" type="button" class="btn btn-main">Crear partida</button>
+            <div class="separador">o únete a una</div>
+            <input id="codigo" type="text" class="textInput codigoInput" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off" aria-label="Código de la partida">
+            <button id="unirse" type="button" class="btn btn-green">Unirme</button>
+            <details class="suave" style="margin-top: 14px">
+                <summary>Cómo se juega</summary>
+                <p>Una persona crea la partida y los demás se unen escaneando el QR o escribiendo el código.</p>
+                <p>En cada ronda, todos ven la misma palabra en su móvil menos el intruso. Por turnos, cada uno dice algo relacionado con la palabra sin decirla. El intruso tiene que disimular.</p>
+                <p>Después, todos votan quién creen que es el intruso. Si le pillan (el más votado, sin empate), quien le votó gana 1 punto; si no, el intruso gana 2.</p>
+            </details>
+            <div class="enlaces">
+                <a href="un-movil.php">Jugar con un solo móvil</a>
+                <a href="editar.php">Editar palabras</a>
+            </div>
+        </section>
+
+        <!-- Partida: se dibuja desde app.js según la fase -->
+        <section id="partida" class="hidden">
+            <div id="contenido"></div>
+            <button id="salir" type="button" class="btn btn-gray" style="margin-top: 18px">Salir de la partida</button>
+        </section>
+    </div>
+
+    <script src="qr.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,14 @@
 <?php
-// Copia este archivo como config.php (junto a intruso.php) y pon tu contraseña.
+// Copia este archivo como config.php (junto a index.html) y ajusta los valores.
 // config.php no se sube al repositorio.
-// Sin config.php, o con la contraseña vacía, el editor de palabras queda desactivado.
 return [
+    // Contraseña para editar las palabras. Vacía = editor desactivado.
     'clave_editor' => '',
+
+    // Minutos sin cambios tras los que una partida se cierra y se borra su archivo.
+    'minutos_inactividad' => 120,
+
+    // Carpeta donde se guardan las partidas (debe poder escribir PHP).
+    // Por defecto, la carpeta "partidas" junto a api.php.
+    // 'dir_partidas' => __DIR__ . '/partidas',
 ];

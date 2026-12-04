@@ -1,1 +1,3 @@
 config.php
+partidas/*.json
+partidas/.ultima-limpieza
