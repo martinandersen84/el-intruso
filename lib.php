@@ -89,6 +89,13 @@ function guardarPalabras($contenido, $id = LISTA_GENERAL) {
     return file_put_contents($ruta, $texto, LOCK_EX) !== false;
 }
 
+// Ruta de un archivo de la web con su versión (la fecha en que cambió): así, al subir
+// una versión nueva, ni el navegador ni Cloudflare sirven la copia vieja que guardaban
+function conVersion($archivo) {
+    $fecha = @filemtime(__DIR__ . '/' . $archivo);
+    return $archivo . ($fecha ? '?v=' . $fecha : '');
+}
+
 // Escapar texto para HTML
 function e($texto) {
     return htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');

@@ -39,7 +39,7 @@ if ($texto === null) $texto = implode("\n", $palabras);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>El Intruso · Editar palabras</title>
-    <link rel="stylesheet" href="estilos.css">
+    <link rel="stylesheet" href="<?= e(conVersion('estilos.css')) ?>">
 </head>
 <body>
     <h1>El Intruso</h1>

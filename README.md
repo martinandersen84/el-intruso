@@ -36,7 +36,7 @@ Star Wars
 
 ## Archivos
 
-- `index.html`, `app.js`, `estilos.css`: la web del juego con varios móviles.
+- `index.php`, `app.js`, `estilos.css`: la web del juego con varios móviles. Las páginas piden `app.js`, `qr.js` y `estilos.css` con su fecha de cambio (`?v=...`), para que al subir una versión nueva ni el navegador ni Cloudflare sirvan la copia vieja.
 - `api.php`: guarda las partidas y responde a los móviles. Cada partida es un archivo JSON en `partidas/`; no hay base de datos.
 - `qr.js`: generador de códigos QR propio, sin librerías externas.
 - `un-movil.php`: el juego con un solo móvil.

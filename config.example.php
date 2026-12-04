@@ -1,5 +1,5 @@
 <?php
-// Copia este archivo como config.php (junto a index.html) y ajusta los valores.
+// Copia este archivo como config.php (junto a index.php) y ajusta los valores.
 // config.php no se sube al repositorio.
 return [
     // Contraseña para editar las palabras. Vacía = editor desactivado.

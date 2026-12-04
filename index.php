@@ -1,10 +1,15 @@
+<?php
+// index.php: la web del juego con varios móviles (lo que hace está en app.js)
+require __DIR__ . '/lib.php';
+header('Cache-Control: no-cache');
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>El Intruso</title>
-    <link rel="stylesheet" href="estilos.css">
+    <link rel="stylesheet" href="<?= e(conVersion('estilos.css')) ?>">
 </head>
 <body>
     <h1>El Intruso</h1>
@@ -12,7 +17,7 @@
         <div id="error" class="aviso aviso-error hidden" role="alert"></div>
 
         <!-- Menú principal -->
-        <section id="menu" class="hidden">
+        <section id="menu">
             <p class="suave centro">Todos tienen la misma palabra menos uno: el intruso. Cada uno juega con su móvil.</p>
             <a href="#crear" class="btn btn-main btn-grande">Crear partida</a>
             <a href="#unirse" class="btn btn-green btn-grande">Unirme a una partida</a>
@@ -113,7 +118,7 @@
         </section>
     </div>
 
-    <script src="qr.js"></script>
-    <script src="app.js"></script>
+    <script src="<?= e(conVersion('qr.js')) ?>"></script>
+    <script src="<?= e(conVersion('app.js')) ?>"></script>
 </body>
 </html>
