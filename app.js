@@ -5,6 +5,9 @@
 const INTERVALO_MS = 1500;
 const CLAVE_SESION = 'intruso.sesion';
 const CLAVE_NOMBRE = 'intruso.nombre';
+const CLAVE_TEMA = 'intruso.tema';
+const CIFRAS = 6;
+const SECCIONES = ['menu', 'crear', 'unirse', 'enlace', 'instrucciones', 'partida'];
 
 let sesion = null;        // { codigo, token }
 let estado = null;        // último estado recibido
@@ -12,6 +15,9 @@ let ultimoJson = '';
 let temporizador = null;
 let pidiendo = false;
 let palabraVisible = { ronda: -1, visible: false };
+let temas = [];           // [{ id, nombre }]
+let codigoEnlace = null;  // código que venía en el enlace o el QR (?p=)
+let vinoDelMenu = false;  // para que «Volver» vuelva atrás en el historial
 
 const $ = id => document.getElementById(id);
 
@@ -102,16 +108,17 @@ function salirLocal() {
     sesion = null;
     estado = null;
     ultimoJson = '';
+    codigoEnlace = null;
+    vinoDelMenu = false;
     history.replaceState(null, '', location.pathname);
-    $('partida').classList.add('hidden');
-    $('inicio').classList.remove('hidden');
+    pintarInicio();
 }
 
 function entrar(respuesta) {
     guardarSesion(respuesta.codigo, respuesta.token);
     ocultarError();
-    $('inicio').classList.add('hidden');
-    $('partida').classList.remove('hidden');
+    codigoEnlace = null;
+    mostrar('partida');
     pintar(respuesta.estado);
     empezarSondeo();
 }
@@ -161,6 +168,23 @@ function nombreDe(id) {
     return j ? j.nombre : '—';
 }
 
+// 123456 → «123 456», más fácil de leer en voz alta
+function formatearCodigo(codigo) {
+    return codigo.slice(0, 3) + '\u2009' + codigo.slice(3);
+}
+
+// Tema de la partida: el anfitrión puede cambiarlo entre rondas; los demás lo ven
+function lineaTema() {
+    if (!estado.soyAnfitrion || temas.length < 2) {
+        return el('p', { class: 'suave centro' }, 'Tema: ', el('strong', {}, estado.temaNombre));
+    }
+    const selector = el('select', {
+        class: 'textInput', id: 'tema-partida',
+        onchange: e => accionPartida('tema', { tema: e.target.value }),
+    }, temas.map(t => el('option', { value: t.id, selected: t.id === estado.tema }, t.nombre)));
+    return [el('label', { class: 'campo', for: 'tema-partida' }, 'Tema de las palabras'), selector];
+}
+
 function urlPartida() {
     return location.origin + location.pathname + '?p=' + estado.codigo;
 }
@@ -198,10 +222,11 @@ function pantallaSala() {
     try { qr.innerHTML = QR.svg(urlPartida()); } catch (e) { qr.classList.add('hidden'); }
     return [
         el('p', { class: 'suave centro', style: 'margin: 0' }, 'Código de la partida'),
-        el('div', { class: 'codigo' }, estado.codigo),
+        el('div', { class: 'codigo' }, formatearCodigo(estado.codigo)),
         qr,
-        el('p', { class: 'suave centro' }, 'Escanea el QR con la cámara o entra en ', location.host + location.pathname, ' y escribe el código.'),
+        el('p', { class: 'suave centro' }, 'Que los demás escaneen el QR con la cámara, o que entren en ', location.host + location.pathname, ', pulsen «Unirme a una partida» y escriban el código.'),
         el('button', { class: 'btn btn-gray', onclick: compartir }, 'Compartir enlace'),
+        lineaTema(),
         el('h2', {}, 'Jugadores (' + estado.jugadores.length + ')'),
         listaJugadores({ quitar: true }),
         estado.soyAnfitrion
@@ -216,7 +241,7 @@ function pantallaSala() {
 async function compartir() {
     const url = urlPartida();
     if (navigator.share) {
-        try { await navigator.share({ title: 'El Intruso', text: 'Únete a la partida ' + estado.codigo, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+        try { await navigator.share({ title: 'El Intruso', text: 'Únete a mi partida de El Intruso', url }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     try {
         await navigator.clipboard.writeText(url);
@@ -303,6 +328,7 @@ function pantallaResultado() {
         bloqueResultado(),
         el('h2', {}, 'Puntos'),
         listaJugadores({ puntos: true, quitar: true }),
+        estado.soyAnfitrion ? lineaTema() : null,
         estado.soyAnfitrion
             ? [
                 el('button', { class: 'btn btn-main', disabled: estado.jugadores.length < estado.minJugadores, onclick: () => accionPartida('empezar') }, 'Siguiente ronda'),
@@ -329,53 +355,125 @@ function pantallaFin() {
 }
 
 // ---------------------------------------------------------------------------
-// Inicio
+// Inicio: menú, crear, unirse, entrada por enlace e instrucciones
 
-function leerNombre() {
-    const nombre = $('nombre').value.trim();
+function mostrar(seccion) {
+    for (const s of SECCIONES) $(s).classList.toggle('hidden', s !== seccion);
+}
+
+// Pantalla de inicio según la dirección: ?p=código (enlace o QR) o #crear, #unirse, #instrucciones
+function pintarInicio() {
+    if (sesion) return;
+    if (codigoEnlace) {
+        $('codigo-enlace').textContent = formatearCodigo(codigoEnlace);
+        mostrar('enlace');
+        enfocarSiVacio('nombre-enlace', 'enlace-btn');
+        return;
+    }
+    const pantalla = location.hash.slice(1);
+    if (!['crear', 'unirse', 'instrucciones'].includes(pantalla)) {
+        mostrar('menu');
+        return;
+    }
+    mostrar(pantalla);
+    window.scrollTo(0, 0);
+    if (pantalla === 'crear') enfocarSiVacio('nombre-crear');
+    if (pantalla === 'unirse') enfocarSiVacio('nombre-unirse', 'codigo');
+}
+
+function enfocarSiVacio(campo, siguiente) {
+    if (!$(campo).value) $(campo).focus();
+    else if (siguiente) $(siguiente).focus();
+}
+
+function volverAlMenu() {
+    ocultarError();
+    if (vinoDelMenu) {
+        vinoDelMenu = false;
+        history.back();
+    } else {
+        history.replaceState(null, '', location.pathname);
+        pintarInicio();
+    }
+}
+
+window.addEventListener('hashchange', () => {
+    if (sesion) return;
+    vinoDelMenu = !$('menu').classList.contains('hidden') && location.hash !== '';
+    ocultarError();
+    pintarInicio();
+});
+
+for (const boton of document.querySelectorAll('.volver')) boton.addEventListener('click', volverAlMenu);
+
+$('cancelar-enlace').addEventListener('click', () => {
+    codigoEnlace = null;
+    ocultarError();
+    history.replaceState(null, '', location.pathname);
+    pintarInicio();
+});
+
+function leerNombre(campo) {
+    const nombre = $(campo).value.trim();
     if (!nombre) {
         mostrarError('Escribe tu nombre.');
-        $('nombre').focus();
+        $(campo).focus();
         return null;
     }
     localStorage.setItem(CLAVE_NOMBRE, nombre);
+    for (const otro of ['nombre-crear', 'nombre-unirse', 'nombre-enlace']) $(otro).value = nombre;
     return nombre;
 }
 
-function ocupado(boton, si) {
-    boton.disabled = si;
+// Ejecuta la petición con el botón desactivado y entra en la partida si sale bien
+async function enviar(boton, peticion) {
+    $(boton).disabled = true;
+    try { entrar(await peticion()); } catch (e) { mostrarError(e); } finally { $(boton).disabled = false; }
 }
 
-$('crear').addEventListener('click', async () => {
-    const nombre = leerNombre();
+function crear() {
+    const nombre = leerNombre('nombre-crear');
     if (!nombre) return;
-    ocupado($('crear'), true);
-    try { entrar(await api('crear', { nombre })); } catch (e) { mostrarError(e); } finally { ocupado($('crear'), false); }
-});
+    const tema = $('tema').value;
+    localStorage.setItem(CLAVE_TEMA, tema);
+    enviar('crear-btn', () => api('crear', { nombre, tema }));
+}
 
-$('unirse').addEventListener('click', async () => {
+function unirse() {
+    const nombre = leerNombre('nombre-unirse');
+    if (!nombre) return;
     const codigo = $('codigo').value.replace(/\D/g, '');
-    if (codigo.length !== 4) {
-        mostrarError('El código son 4 números.');
+    if (codigo.length !== CIFRAS) {
+        mostrarError('El código son ' + CIFRAS + ' números.');
         $('codigo').focus();
         return;
     }
-    const nombre = leerNombre();
+    enviar('unirse-btn', () => api('unirse', { codigo, nombre }));
+}
+
+function unirsePorEnlace() {
+    const nombre = leerNombre('nombre-enlace');
     if (!nombre) return;
-    ocupado($('unirse'), true);
-    try { entrar(await api('unirse', { codigo, nombre })); } catch (e) { mostrarError(e); } finally { ocupado($('unirse'), false); }
-});
+    enviar('enlace-btn', () => api('unirse', { codigo: codigoEnlace, nombre }));
+}
+
+$('crear-btn').addEventListener('click', crear);
+$('unirse-btn').addEventListener('click', unirse);
+$('enlace-btn').addEventListener('click', unirsePorEnlace);
 
 $('codigo').addEventListener('input', () => {
-    $('codigo').value = $('codigo').value.replace(/\D/g, '').slice(0, 4);
+    $('codigo').value = $('codigo').value.replace(/\D/g, '').slice(0, CIFRAS);
 });
 
-for (const [campo, boton] of [['nombre', null], ['codigo', 'unirse']]) {
-    $(campo).addEventListener('keydown', e => {
-        if (e.key !== 'Enter') return;
-        if (boton || $('codigo').value.length === 4) $('unirse').click();
-        else $('crear').click();
-    });
+// Intro: en el nombre pasa al código; en el último campo, envía
+const alPulsarIntro = {
+    'nombre-crear': crear,
+    'nombre-unirse': () => ($('codigo').value.length === CIFRAS ? unirse() : $('codigo').focus()),
+    'codigo': unirse,
+    'nombre-enlace': unirsePorEnlace,
+};
+for (const [campo, accion] of Object.entries(alPulsarIntro)) {
+    $(campo).addEventListener('keydown', e => { if (e.key === 'Enter') accion(); });
 }
 
 $('salir').addEventListener('click', async () => {
@@ -390,13 +488,29 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sondear();
 });
 
-// Al cargar: volver a la partida guardada o preparar la unión con el código de la URL
-(async function arrancar() {
-    $('nombre').value = localStorage.getItem(CLAVE_NOMBRE) || '';
-    const codigoUrl = (new URLSearchParams(location.search).get('p') || '').replace(/\D/g, '').slice(0, 4);
-    const guardada = leerSesion();
+// Lista de temas para el desplegable de «Crear partida» y el del anfitrión
+async function cargarTemas() {
+    try {
+        temas = (await api('temas')).temas || [];
+    } catch (e) {
+        return;   // sin lista, se juega con la general
+    }
+    const guardado = localStorage.getItem(CLAVE_TEMA);
+    $('tema').replaceChildren(...temas.map(t => el('option', { value: t.id, selected: t.id === guardado }, t.nombre)));
+    if (estado) { ultimoJson = ''; pintar(estado); }
+}
 
-    if (guardada && guardada.codigo && guardada.token && (!codigoUrl || codigoUrl === guardada.codigo)) {
+// Al cargar: volver a la partida guardada, o preparar la unión con el código del enlace
+(async function arrancar() {
+    const nombre = localStorage.getItem(CLAVE_NOMBRE) || '';
+    for (const campo of ['nombre-crear', 'nombre-unirse', 'nombre-enlace']) $(campo).value = nombre;
+    cargarTemas();
+
+    const codigoUrl = (new URLSearchParams(location.search).get('p') || '').replace(/\D/g, '');
+    const guardada = leerSesion();
+    const valida = guardada && /^\d+$/.test(guardada.codigo) && guardada.codigo.length === CIFRAS && guardada.token;
+
+    if (valida && (!codigoUrl || codigoUrl === guardada.codigo)) {
         sesion = guardada;
         try {
             const actual = await api('estado', sesion);
@@ -406,11 +520,15 @@ document.addEventListener('visibilitychange', () => {
             salirLocal();
             if (e.status !== 404 && e.status !== 403) mostrarError(e);
         }
+    } else if (guardada && !valida) {
+        localStorage.removeItem(CLAVE_SESION);
     }
 
-    if (codigoUrl) {
-        $('codigo').value = codigoUrl;
+    if (codigoUrl.length === CIFRAS) {
+        codigoEnlace = codigoUrl;
         history.replaceState(null, '', '?p=' + codigoUrl);
-        ($('nombre').value ? $('unirse') : $('nombre')).focus();
+    } else if (codigoUrl || location.search) {
+        history.replaceState(null, '', location.pathname + location.hash);
     }
+    pintarInicio();
 })();

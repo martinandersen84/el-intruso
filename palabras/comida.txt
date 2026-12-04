@@ -1,0 +1,82 @@
+# Comida y bebida
+Aceite de oliva
+Agua con gas
+Aguacate
+Ajo
+Arroz
+Azúcar
+Batido
+Bocadillo
+Café
+Calamares
+Cava
+Cebolla
+Cerveza
+Champiñón
+Chocolate
+Chorizo
+Chuletón
+Churros
+Coca-Cola
+Cocido
+Croquetas
+Cruasán
+Donut
+Ensalada
+Espaguetis
+Flan
+Fondue
+Fresa
+Galleta
+Gambas
+Gazpacho
+Gin-tonic
+Hamburguesa
+Helado
+Horchata
+Huevo frito
+Jamón
+Kebab
+Ketchup
+Lasaña
+Leche
+Lentejas
+Limón
+Magdalena
+Mantequilla
+Manzana
+Mayonesa
+Mejillones
+Miel
+Mojito
+Naranja
+Nutella
+Paella
+Palomitas
+Pan
+Patatas fritas
+Perrito caliente
+Pimiento
+Piña
+Pizza
+Plátano
+Pollo asado
+Pulpo a la gallega
+Queso
+Roscón de Reyes
+Salmón
+Sandía
+Sangría
+Sopa
+Sushi
+Tacos
+Tarta
+Té
+Tomate
+Tortilla de patatas
+Turrón
+Uva
+Vino
+Yogur
+Zanahoria
+Zumo de naranja

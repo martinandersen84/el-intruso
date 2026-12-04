@@ -11,24 +11,99 @@
     <div class="container">
         <div id="error" class="aviso aviso-error hidden" role="alert"></div>
 
-        <!-- Inicio: crear o unirse -->
-        <section id="inicio">
+        <!-- Menú principal -->
+        <section id="menu" class="hidden">
             <p class="suave centro">Todos tienen la misma palabra menos uno: el intruso. Cada uno juega con su móvil.</p>
-            <input id="nombre" type="text" class="textInput" maxlength="20" placeholder="Tu nombre" autocomplete="nickname">
-            <button id="crear" type="button" class="btn btn-main">Crear partida</button>
-            <div class="separador">o únete a una</div>
-            <input id="codigo" type="text" class="textInput codigoInput" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off" aria-label="Código de la partida">
-            <button id="unirse" type="button" class="btn btn-green">Unirme</button>
-            <details class="suave" style="margin-top: 14px">
-                <summary>Cómo se juega</summary>
-                <p>Una persona crea la partida y los demás se unen escaneando el QR o escribiendo el código.</p>
-                <p>En cada ronda, todos ven la misma palabra en su móvil menos el intruso. Por turnos, cada uno dice algo relacionado con la palabra sin decirla. El intruso tiene que disimular.</p>
-                <p>Después, todos votan quién creen que es el intruso. Si le pillan (el más votado, sin empate), quien le votó gana 1 punto; si no, el intruso gana 2.</p>
-            </details>
+            <a href="#crear" class="btn btn-main btn-grande">Crear partida</a>
+            <a href="#unirse" class="btn btn-green btn-grande">Unirme a una partida</a>
+            <a href="#instrucciones" class="btn btn-gray btn-grande">Instrucciones</a>
             <div class="enlaces">
                 <a href="un-movil.php">Jugar con un solo móvil</a>
                 <a href="editar.php">Editar palabras</a>
             </div>
+        </section>
+
+        <!-- Crear partida: solo el nombre (y el tema) -->
+        <section id="crear" class="hidden">
+            <h2>Crear partida</h2>
+            <label class="campo" for="nombre-crear">Tu nombre</label>
+            <input id="nombre-crear" type="text" class="textInput" maxlength="20" autocomplete="nickname">
+            <label class="campo" for="tema">Tema de las palabras</label>
+            <select id="tema" class="textInput">
+                <option value="general">General</option>
+            </select>
+            <p class="suave nota">Con un tema, la mayoría de las palabras son de ese tema y alguna es general.</p>
+            <button id="crear-btn" type="button" class="btn btn-main">Crear partida</button>
+            <button type="button" class="btn btn-gray volver">Volver</button>
+        </section>
+
+        <!-- Unirse a una partida escribiendo el código -->
+        <section id="unirse" class="hidden">
+            <h2>Unirme a una partida</h2>
+            <label class="campo" for="nombre-unirse">Tu nombre</label>
+            <input id="nombre-unirse" type="text" class="textInput" maxlength="20" autocomplete="nickname">
+            <label class="campo" for="codigo">Código de la partida</label>
+            <input id="codigo" type="text" class="textInput codigoInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="off">
+            <p class="suave nota">Pide el código al anfitrión: le sale en su pantalla al crear la partida.</p>
+            <button id="unirse-btn" type="button" class="btn btn-green">Unirme</button>
+            <button type="button" class="btn btn-gray volver">Volver</button>
+        </section>
+
+        <!-- Entrada por enlace o QR: el código ya viene puesto -->
+        <section id="enlace" class="hidden">
+            <h2>Te unes a la partida</h2>
+            <div id="codigo-enlace" class="codigo"></div>
+            <label class="campo" for="nombre-enlace">Tu nombre</label>
+            <input id="nombre-enlace" type="text" class="textInput" maxlength="20" autocomplete="nickname">
+            <button id="enlace-btn" type="button" class="btn btn-green">Unirme</button>
+            <button id="cancelar-enlace" type="button" class="btn btn-gray">Cancelar</button>
+        </section>
+
+        <!-- Instrucciones -->
+        <section id="instrucciones" class="hidden instrucciones">
+            <h2>Cómo se juega</h2>
+
+            <h3>El objetivo</h3>
+            <p>Todos reciben la misma palabra secreta menos uno: el <strong>intruso</strong>, que no la conoce. Los demás tienen que descubrir quién es, y el intruso tiene que pasar desapercibido.</p>
+
+            <h3>Preparar la partida</h3>
+            <ol>
+                <li>Una persona pulsa <strong>Crear partida</strong>, escribe su nombre y elige un tema. Será el anfitrión.</li>
+                <li>Le sale un código de 6 números y un QR. Los demás escanean el QR con la cámara del móvil, o pulsan <strong>Unirme a una partida</strong> y escriben el código.</li>
+                <li>Hacen falta al menos 3 jugadores, pero es más divertido a partir de 4.</li>
+            </ol>
+
+            <h3>Cada ronda</h3>
+            <ol>
+                <li>El anfitrión pulsa <strong>Empezar</strong>. Cada uno toca su tarjeta para ver su palabra sin que nadie más vea la pantalla. El intruso ve «Eres el intruso».</li>
+                <li>Empezando por quien diga la web y siguiendo en círculo, cada uno dice una palabra o una frase corta relacionada con la palabra secreta, sin decirla.</li>
+                <li>El intruso escucha a los demás e improvisa algo que encaje.</li>
+                <li>Podéis dar una vuelta o varias antes de votar.</li>
+            </ol>
+            <p class="consejo">Ojo con las pistas: si son demasiado claras, el intruso adivinará la palabra; si son demasiado raras, sospecharán de ti.</p>
+
+            <h3>La votación</h3>
+            <p>El anfitrión abre la votación y cada uno vota en su móvil a quien cree que es el intruso. Se puede cambiar el voto hasta que se cierre. Cuando han votado todos, sale el resultado: quién era el intruso y cuál era la palabra.</p>
+
+            <h3>Puntos</h3>
+            <ul>
+                <li>Si el más votado es el intruso (sin empate), quienes le votaron ganan <strong>1 punto</strong>.</li>
+                <li>Si no, el intruso gana <strong>2 puntos</strong>.</li>
+            </ul>
+            <p>Se juegan las rondas que queráis. Gana quien tenga más puntos cuando el anfitrión termine la partida.</p>
+
+            <h3>Temas</h3>
+            <p>Al crear la partida se puede elegir un tema: películas, series, música… La mayoría de las palabras serán de ese tema y alguna será general, para que haya sorpresas. El anfitrión puede cambiar el tema entre rondas.</p>
+
+            <h3>Más cosas</h3>
+            <ul>
+                <li>Quien entra con una ronda empezada juega desde la siguiente.</li>
+                <li>Si se cierra el navegador, al volver a abrir la web sigues en tu partida.</li>
+                <li>El anfitrión puede quitar a quien se haya ido. Si se va el anfitrión, otro jugador pasa a serlo.</li>
+                <li>Las partidas que llevan mucho rato sin moverse se cierran solas.</li>
+            </ul>
+
+            <button type="button" class="btn btn-gray volver">Volver</button>
         </section>
 
         <!-- Partida: se dibuja desde app.js según la fase -->

@@ -1,7 +1,10 @@
 <?php
 // lib.php: funciones comunes a todas las páginas
 
-define('ARCHIVO_PALABRAS', __DIR__ . '/palabras.txt');
+// Listas de palabras: un archivo palabras/<id>.txt por lista, con una palabra por línea.
+// La primera línea, «# Nombre», es el nombre del tema que se ve al crear la partida.
+define('DIR_PALABRAS', __DIR__ . '/palabras');
+define('LISTA_GENERAL', 'general');
 
 // Configuración: config.php (no va al repositorio). Ver config.example.php.
 function config($clave, $porDefecto = '') {
@@ -17,17 +20,23 @@ function config($clave, $porDefecto = '') {
     return array_key_exists($clave, $config) ? $config[$clave] : $porDefecto;
 }
 
+// Texto en minúsculas, para comparar sin distinguir mayúsculas
+function minusculas($texto) {
+    return function_exists('mb_strtolower') ? mb_strtolower($texto, 'UTF-8') : strtolower($texto);
+}
+
 // Limpiar una lista de palabras: quitar espacios (también los de no separación),
-// líneas vacías y repetidas (sin distinguir mayúsculas), y ordenar alfabéticamente
+// líneas vacías, comentarios (líneas que empiezan por #) y repetidas (sin distinguir
+// mayúsculas), y ordenar alfabéticamente
 function limpiarPalabras($contenido) {
     $palabras = [];
     $contenido = (string) $contenido;
     // Sustituir bytes que no sean UTF-8 válido para que las expresiones /u no fallen
     if (function_exists('mb_convert_encoding')) $contenido = mb_convert_encoding($contenido, 'UTF-8', 'UTF-8');
     foreach (preg_split('/\R/u', $contenido) ?: [] as $linea) {
-        $palabra = preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $linea);
-        if ($palabra === '' || $palabra === null) continue;
-        $clave = function_exists('mb_strtolower') ? mb_strtolower($palabra, 'UTF-8') : strtolower($palabra);
+        $palabra = preg_replace('/^[\s\x{00A0}\x{FEFF}]+|[\s\x{00A0}\x{FEFF}]+$/u', '', $linea);
+        if ($palabra === '' || $palabra === null || $palabra[0] === '#') continue;
+        $clave = minusculas($palabra);
         if (!isset($palabras[$clave])) $palabras[$clave] = $palabra;
     }
     $palabras = array_values($palabras);
@@ -35,15 +44,49 @@ function limpiarPalabras($contenido) {
     return $palabras;
 }
 
-// Leer las palabras desde el archivo
-function cargarPalabras() {
-    if (!file_exists(ARCHIVO_PALABRAS)) return [];
-    return limpiarPalabras(file_get_contents(ARCHIVO_PALABRAS));
+// Ruta del archivo de una lista, o null si no existe
+function archivoLista($id) {
+    if (!is_string($id) || !preg_match('/^[a-z0-9_-]{1,40}$/', $id)) return null;
+    $ruta = DIR_PALABRAS . '/' . $id . '.txt';
+    return is_file($ruta) ? $ruta : null;
 }
 
-// Guardar las palabras en el archivo
-function guardarPalabras($contenido) {
-    return file_put_contents(ARCHIVO_PALABRAS, implode("\n", limpiarPalabras($contenido)) . "\n", LOCK_EX) !== false;
+// Nombre de una lista: lo que pone en su primera línea «# Nombre»
+function nombreLista($id) {
+    $ruta = archivoLista($id);
+    $f = $ruta ? @fopen($ruta, 'r') : false;
+    $linea = $f ? (string) fgets($f) : '';
+    if ($f) fclose($f);
+    $linea = trim(preg_replace('/^\xEF\xBB\xBF/', '', $linea));
+    if ($linea !== '' && $linea[0] === '#' && trim(substr($linea, 1)) !== '') return trim(substr($linea, 1));
+    return ucfirst((string) $id);
+}
+
+// Todas las listas, [id => nombre]: la general primero y las demás por nombre
+function listasDePalabras() {
+    $listas = [];
+    foreach (glob(DIR_PALABRAS . '/*.txt') ?: [] as $ruta) {
+        $id = basename($ruta, '.txt');
+        if (archivoLista($id)) $listas[$id] = nombreLista($id);
+    }
+    $general = isset($listas[LISTA_GENERAL]) ? [LISTA_GENERAL => $listas[LISTA_GENERAL]] : [];
+    unset($listas[LISTA_GENERAL]);
+    asort($listas, SORT_STRING | SORT_FLAG_CASE);
+    return $general + $listas;
+}
+
+// Leer las palabras de una lista
+function cargarPalabras($id = LISTA_GENERAL) {
+    $ruta = archivoLista($id);
+    return $ruta ? limpiarPalabras(file_get_contents($ruta)) : [];
+}
+
+// Guardar las palabras de una lista, conservando su nombre
+function guardarPalabras($contenido, $id = LISTA_GENERAL) {
+    $ruta = archivoLista($id);
+    if (!$ruta) return false;
+    $texto = '# ' . nombreLista($id) . "\n" . implode("\n", limpiarPalabras($contenido)) . "\n";
+    return file_put_contents($ruta, $texto, LOCK_EX) !== false;
 }
 
 // Escapar texto para HTML

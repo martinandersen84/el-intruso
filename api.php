@@ -3,7 +3,7 @@
 //
 // Cada partida es un archivo partidas/<código>-<aleatorio>.json. Los móviles piden el
 // estado cada poco tiempo y envían sus acciones aquí, siempre por POST con un JSON:
-//   { "accion": "...", "codigo": "1234", "token": "...", ... }
+//   { "accion": "...", "codigo": "123456", "token": "...", ... }
 // Las partidas sin cambios durante un rato (minutos_inactividad) se borran solas.
 
 require __DIR__ . '/lib.php';
@@ -14,9 +14,19 @@ header('Cache-Control: no-store');
 const MIN_JUGADORES = 3;
 const MAX_JUGADORES = 16;
 const LARGO_NOMBRE = 20;
+const CIFRAS_CODIGO = 6;
+const MAX_PARTIDAS = 1000;          // partidas abiertas a la vez, como mucho
+
+// Límites por conexión (IP), contra quien pruebe códigos al azar o cree partidas sin parar
+const LIMITE_FALLOS = 10;           // códigos que no existen...
+const VENTANA_FALLOS = 900;         // ...en 15 minutos
+const LIMITE_CREADAS = 20;          // partidas creadas...
+const VENTANA_CREADAS = 3600;       // ...en una hora
 
 define('DIR_PARTIDAS', rtrim((string) config('dir_partidas', __DIR__ . '/partidas'), '/\\'));
+define('DIR_LIMITES', DIR_PARTIDAS . '/.limites');
 define('MINUTOS_INACTIVIDAD', max(5, (int) config('minutos_inactividad', 120)));
+define('PORCENTAJE_TEMA', min(100, max(0, (int) config('porcentaje_tema', 70))));
 
 function responder($datos, $estado = 200) {
     http_response_code($estado);
@@ -42,8 +52,8 @@ function prepararCarpeta() {
     }
 }
 
-// Borra las partidas que llevan más de MINUTOS_INACTIVIDAD sin cambios.
-// Se revisa como mucho una vez por minuto, aprovechando cualquier petición.
+// Borra las partidas que llevan más de MINUTOS_INACTIVIDAD sin cambios y los registros
+// de intentos ya caducados. Se revisa como mucho una vez por minuto, en cualquier petición.
 function limpiarPartidas() {
     $marca = DIR_PARTIDAS . '/.ultima-limpieza';
     if (file_exists($marca) && filemtime($marca) > time() - 60) return;
@@ -52,12 +62,25 @@ function limpiarPartidas() {
     foreach (glob(DIR_PARTIDAS . '/*.json') ?: [] as $archivo) {
         if (@filemtime($archivo) < $limite) @unlink($archivo);
     }
+    $limite = time() - max(VENTANA_FALLOS, VENTANA_CREADAS);
+    foreach (glob(DIR_LIMITES . '/*.json') ?: [] as $archivo) {
+        if (@filemtime($archivo) < $limite) @unlink($archivo);
+    }
+}
+
+function comprobarCodigo($codigo) {
+    if (!preg_match('/^\d{' . CIFRAS_CODIGO . '}$/', (string) $codigo)) fallo('El código son ' . CIFRAS_CODIGO . ' números.');
+}
+
+function noExiste() {
+    anotarFallo();
+    fallo('No hay ninguna partida con ese código. Puede que se cerrara por inactividad.', 404);
 }
 
 function archivoDePartida($codigo) {
-    if (!preg_match('/^\d{4}$/', (string) $codigo)) fallo('El código son 4 números.');
+    comprobarCodigo($codigo);
     $archivos = glob(DIR_PARTIDAS . '/' . $codigo . '-*.json');
-    if (!$archivos) fallo('No hay ninguna partida con ese código. Puede que se cerrara por inactividad.', 404);
+    if (!$archivos) noExiste();
     return $archivos[0];
 }
 
@@ -66,7 +89,7 @@ function archivoDePartida($codigo) {
 function conPartida($codigo, callable $cambiar, $escribir = true) {
     $ruta = archivoDePartida($codigo);
     $f = @fopen($ruta, $escribir ? 'r+' : 'r');
-    if (!$f) fallo('No hay ninguna partida con ese código. Puede que se cerrara por inactividad.', 404);
+    if (!$f) noExiste();
     flock($f, $escribir ? LOCK_EX : LOCK_SH);
     $p = json_decode(stream_get_contents($f), true);
     if (!is_array($p)) {
@@ -74,6 +97,7 @@ function conPartida($codigo, callable $cambiar, $escribir = true) {
         fclose($f);
         fallo('La partida está dañada.', 500);
     }
+    $p += ['tema' => LISTA_GENERAL];
     $antes = $p;
     $resultado = $cambiar($p);
     if ($escribir && !empty($p['borrar'])) {
@@ -91,6 +115,75 @@ function conPartida($codigo, callable $cambiar, $escribir = true) {
     flock($f, LOCK_UN);
     fclose($f);
     return $resultado;
+}
+
+// ---------------------------------------------------------------------------
+// Límite de intentos por conexión
+//
+// Cada conexión (IP) tiene un archivo en partidas/.limites/ con la hora de sus últimos
+// fallos (códigos que no existen) y de las partidas que ha creado. El nombre del archivo
+// es un resumen de la IP mezclada con una clave aleatoria del servidor, no la IP.
+// Quien acumula LIMITE_FALLOS fallos no puede unirse a ninguna partida ni probar
+// códigos hasta que pasen VENTANA_FALLOS segundos sin fallar; los que ya están jugando
+// (tienen su token) siguen jugando con normalidad.
+
+function archivoLimites() {
+    $sal = DIR_LIMITES . '/.clave';
+    $clave = @file_get_contents($sal);
+    if (!$clave) {
+        $clave = bin2hex(random_bytes(16));
+        @file_put_contents($sal, $clave, LOCK_EX);
+    }
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    // En IPv6 cada casa suele tener un bloque entero de direcciones: se cuenta el bloque
+    $binaria = @inet_pton($ip);
+    if ($binaria !== false && strlen($binaria) === 16) $ip = bin2hex(substr($binaria, 0, 8));
+    return DIR_LIMITES . '/' . substr(hash('sha256', $clave . '|' . $ip), 0, 24) . '.json';
+}
+
+// Devuelve cuántos fallos y partidas creadas lleva esta conexión, y anota uno más
+// del tipo $anotar ('fallos' o 'creadas') si se indica
+function limites($anotar = null) {
+    if (!is_dir(DIR_LIMITES)) @mkdir(DIR_LIMITES, 0755, true);
+    $f = @fopen(archivoLimites(), 'c+');
+    if (!$f) return ['fallos' => 0, 'creadas' => 0];
+    flock($f, LOCK_EX);
+    $l = json_decode(stream_get_contents($f), true);
+    if (!is_array($l)) $l = [];
+    $ahora = time();
+    $ventanas = ['fallos' => VENTANA_FALLOS, 'creadas' => VENTANA_CREADAS];
+    $topes = ['fallos' => LIMITE_FALLOS * 3, 'creadas' => LIMITE_CREADAS * 3];
+    foreach ($ventanas as $tipo => $ventana) {
+        $l[$tipo] = array_values(array_filter((array) ($l[$tipo] ?? []), function ($t) use ($ahora, $ventana) {
+            return is_int($t) && $t > $ahora - $ventana;
+        }));
+        if ($anotar === $tipo) $l[$tipo][] = $ahora;
+        $l[$tipo] = array_slice($l[$tipo], -$topes[$tipo]);
+    }
+    if ($anotar !== null) {
+        ftruncate($f, 0);
+        rewind($f);
+        fwrite($f, json_encode($l));
+        fflush($f);
+    }
+    flock($f, LOCK_UN);
+    fclose($f);
+    return ['fallos' => count($l['fallos']), 'creadas' => count($l['creadas'])];
+}
+
+function demasiadosFallos() {
+    static $bloqueado = null;
+    if ($bloqueado === null) $bloqueado = limites()['fallos'] >= LIMITE_FALLOS;
+    return $bloqueado;
+}
+
+function avisoBloqueo() {
+    fallo('Demasiados intentos con códigos que no existen. Espera un cuarto de hora y vuelve a probar.', 429);
+}
+
+// Un código que no existe: cuenta como fallo y, si ya son demasiados, bloquea
+function anotarFallo() {
+    if (limites('fallos')['fallos'] >= LIMITE_FALLOS) avisoBloqueo();
 }
 
 // ---------------------------------------------------------------------------
@@ -126,6 +219,8 @@ function idPorToken($p, $token) {
     foreach ($p['jugadores'] as $j) {
         if (is_string($token) && $token !== '' && hash_equals($j['token'], $token)) return $j['id'];
     }
+    // Con la conexión bloqueada, la respuesta es la misma exista o no la partida
+    if (demasiadosFallos()) avisoBloqueo();
     fallo('Ya no estás en esta partida.', 403);
 }
 
@@ -138,21 +233,52 @@ function enRonda($p) {
 }
 
 // ---------------------------------------------------------------------------
+// Temas y palabras
+
+// El tema pedido si existe; si no, la lista general
+function temaValido($tema) {
+    $tema = (string) $tema;
+    return archivoLista($tema) ? $tema : LISTA_GENERAL;
+}
+
+function nombreTema($tema) {
+    return archivoLista($tema) ? nombreLista($tema) : nombreLista(LISTA_GENERAL);
+}
+
+// Elige una palabra de la lista sin repetir las ya usadas en la partida.
+// Cuando se han usado todas las de la lista, vuelven a valer.
+function elegirPalabra(array $lista, array &$usadas) {
+    $libres = array_values(array_diff($lista, $usadas));
+    if (!$libres) {
+        $usadas = array_values(array_diff($usadas, $lista));
+        $libres = $lista;
+    }
+    $palabra = $libres[random_int(0, count($libres) - 1)];
+    $usadas[] = $palabra;
+    return $palabra;
+}
+
+// La palabra de la ronda. Con un tema, PORCENTAJE_TEMA de cada 100 rondas sale del
+// tema y el resto de la lista general.
+function palabraDeRonda(&$p) {
+    $general = cargarPalabras(LISTA_GENERAL);
+    $tema = $p['tema'] !== LISTA_GENERAL ? cargarPalabras($p['tema']) : [];
+    if ($tema) {
+        // Las palabras del tema no cuentan como generales
+        $delTema = array_flip(array_map('minusculas', $tema));
+        $general = array_values(array_filter($general, function ($w) use ($delTema) { return !isset($delTema[minusculas($w)]); }));
+    }
+    if (!$general && !$tema) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
+    $usarTema = $tema && (!$general || random_int(1, 100) <= PORCENTAJE_TEMA);
+    return elegirPalabra($usarTema ? $tema : $general, $p['usadas']);
+}
+
+// ---------------------------------------------------------------------------
 // Rondas
 
 function nuevaRonda(&$p) {
     if (count($p['jugadores']) < MIN_JUGADORES) fallo('Hacen falta al menos ' . MIN_JUGADORES . ' jugadores.');
-    $palabras = cargarPalabras();
-    if (!$palabras) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
-
-    // No repetir palabras hasta que se hayan usado todas
-    $disponibles = array_values(array_diff($palabras, $p['usadas']));
-    if (!$disponibles) {
-        $p['usadas'] = [];
-        $disponibles = $palabras;
-    }
-    $p['palabra'] = $disponibles[random_int(0, count($disponibles) - 1)];
-    $p['usadas'][] = $p['palabra'];
+    $p['palabra'] = palabraDeRonda($p);
 
     foreach ($p['jugadores'] as &$j) $j['enRonda'] = true;
     unset($j);
@@ -249,6 +375,8 @@ function vista($p, $id) {
         'codigo' => $p['codigo'],
         'fase' => $p['fase'],
         'ronda' => $p['ronda'],
+        'tema' => $p['tema'],
+        'temaNombre' => nombreTema($p['tema']),
         'yo' => $id,
         'soyAnfitrion' => $p['anfitrion'] === $id,
         'anfitrion' => jugador($p, $p['anfitrion'])['nombre'],
@@ -298,21 +426,31 @@ prepararCarpeta();
 limpiarPartidas();
 
 switch ($accion) {
+    case 'temas':
+        $temas = [];
+        foreach (listasDePalabras() as $id => $nombre) $temas[] = ['id' => $id, 'nombre' => $nombre];
+        responder(['temas' => $temas]);
+
     case 'crear':
         $nombre = limpiarNombre($entrada['nombre'] ?? '');
-        if (!cargarPalabras()) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
+        $tema = temaValido($entrada['tema'] ?? LISTA_GENERAL);
+        if (!cargarPalabras(LISTA_GENERAL) && !cargarPalabras($tema)) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
+        if (limites()['creadas'] >= LIMITE_CREADAS) fallo('Has creado muchas partidas seguidas. Espera un rato y vuelve a probar.', 429);
+        if (count(glob(DIR_PARTIDAS . '/*.json') ?: []) >= MAX_PARTIDAS) fallo('Hay demasiadas partidas abiertas ahora mismo. Prueba en un rato.', 503);
         // Buscar un código libre; el archivo se crea con 'x' para no pisar otro igual
         for ($intento = 0; $intento < 50; $intento++) {
-            $codigo = sprintf('%04d', random_int(0, 9999));
+            $codigo = sprintf('%0' . CIFRAS_CODIGO . 'd', random_int(0, 10 ** CIFRAS_CODIGO - 1));
             if (glob(DIR_PARTIDAS . '/' . $codigo . '-*.json')) continue;
             $ruta = DIR_PARTIDAS . '/' . $codigo . '-' . bin2hex(random_bytes(8)) . '.json';
             $f = @fopen($ruta, 'x');
             if ($f) break;
         }
         if (empty($f)) fallo('No hay códigos libres ahora mismo. Prueba en un rato.', 503);
+        limites('creadas');
         $p = [
             'codigo' => $codigo,
             'creada' => time(),
+            'tema' => $tema,
             'fase' => 'sala',
             'ronda' => 0,
             'anfitrion' => 'j1',
@@ -333,12 +471,13 @@ switch ($accion) {
 
     case 'unirse':
         $nombre = limpiarNombre($entrada['nombre'] ?? '');
+        comprobarCodigo($codigo);
+        if (demasiadosFallos()) avisoBloqueo();
         responder(conPartida($codigo, function (&$p) use ($nombre, $codigo) {
             if ($p['fase'] === 'fin') fallo('Esa partida ya ha terminado.');
             if (count($p['jugadores']) >= MAX_JUGADORES) fallo('La partida está llena (' . MAX_JUGADORES . ' jugadores).');
-            $minusculas = function ($t) { return function_exists('mb_strtolower') ? mb_strtolower($t, 'UTF-8') : strtolower($t); };
             foreach ($p['jugadores'] as $j) {
-                if ($minusculas($j['nombre']) === $minusculas($nombre)) fallo('Ya hay alguien llamado ' . $j['nombre'] . ' en la partida. Usa otro nombre.');
+                if (minusculas($j['nombre']) === minusculas($nombre)) fallo('Ya hay alguien llamado ' . $j['nombre'] . ' en la partida. Usa otro nombre.');
             }
             list($id, $token) = nuevoJugador($p, $nombre);
             return ['codigo' => $codigo, 'token' => $token, 'estado' => vista($p, $id)];
@@ -354,7 +493,9 @@ switch ($accion) {
     case 'resultado':    // cerrar la votación aunque falte alguien
     case 'terminar':     // terminar la partida
     case 'otra':         // jugar otra partida con los mismos, con los puntos a cero
-        responder(conPartida($codigo, function (&$p) use ($token, $accion) {
+    case 'tema':         // cambiar el tema de las palabras (entre rondas)
+        $tema = (string) ($entrada['tema'] ?? '');
+        responder(conPartida($codigo, function (&$p) use ($token, $accion, $tema) {
             $id = idPorToken($p, $token);
             soloAnfitrion($p, $id);
             switch ($accion) {
@@ -385,6 +526,11 @@ switch ($accion) {
                     $p['ronda'] = 0;
                     $p['ultimo'] = null;
                     $p['aviso'] = null;
+                    break;
+                case 'tema':
+                    if (in_array($p['fase'], ['ronda', 'votacion'], true)) fallo('El tema se cambia entre rondas.');
+                    if (!archivoLista($tema)) fallo('Ese tema no existe.');
+                    $p['tema'] = $tema;
                     break;
             }
             return vista($p, $id);

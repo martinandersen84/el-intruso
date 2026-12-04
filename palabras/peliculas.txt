@@ -1,0 +1,103 @@
+# Películas
+Aladdín
+Alien
+Angelina Jolie
+Antonio Banderas
+Avatar
+Barbie
+Batman
+Blancanieves
+Brad Pitt
+Buscando a Nemo
+Campeones
+Casablanca
+Cazafantasmas
+Cenicienta
+Charlie Chaplin
+Charlie y la fábrica de chocolate
+Coco
+Crepúsculo
+Darth Vader
+Del revés
+Dirty Dancing
+E.T.
+El club de la lucha
+El exorcista
+El laberinto del fauno
+El mago de Oz
+El Padrino
+El Resplandor
+El Rey León
+El Señor de los Anillos
+Fast & Furious
+Forrest Gump
+Frozen
+Gladiator
+Godzilla
+Gollum
+Grease
+Gremlins
+Harry Potter
+Hulk
+Indiana Jones
+Interstellar
+Iron Man
+It
+Jack Sparrow
+James Bond
+Johnny Depp
+Joker
+Julia Roberts
+Jumanji
+Jurassic Park
+Karate Kid
+Kill Bill
+King Kong
+Kung Fu Panda
+La Bella y la Bestia
+La La Land
+La Sirenita
+Leonardo DiCaprio
+Los Goonies
+Los Increíbles
+Los juegos del hambre
+Los Minions
+Los Vengadores
+Mamma Mia!
+Marilyn Monroe
+Mary Poppins
+Matrix
+Misión imposible
+Monstruos S.A.
+Mulan
+Ocho apellidos vascos
+Óscar
+Palomitas
+Pedro Almodóvar
+Penélope Cruz
+Piratas del Caribe
+Pretty Woman
+Psicosis
+Pulp Fiction
+Rambo
+Regreso al futuro
+Rocky
+Scream
+Shrek
+Solo en casa
+Spider-Man
+Star Wars
+Steven Spielberg
+Superman
+Terminator
+Tiburón
+Titanic
+Tom Cruise
+Top Gun
+Torrente
+Toy Story
+Transformers
+Up
+Will Smith
+Wonder Woman
+Yoda
