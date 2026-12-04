@@ -2,7 +2,8 @@
 // lib.php: funciones comunes a todas las páginas
 
 // Listas de palabras: un archivo palabras/<id>.txt por lista, con una palabra por línea.
-// La primera línea, «# Nombre», es el nombre del tema que se ve al crear la partida.
+// La primera línea, «# Nombre», es el nombre del tema que se ve al crear la partida, y
+// la segunda, «# Descripción», una explicación corta de lo que trae (es opcional).
 define('DIR_PALABRAS', __DIR__ . '/palabras');
 define('LISTA_GENERAL', 'general');
 
@@ -51,15 +52,23 @@ function archivoLista($id) {
     return is_file($ruta) ? $ruta : null;
 }
 
-// Nombre de una lista: lo que pone en su primera línea «# Nombre»
-function nombreLista($id) {
+// Nombre y descripción de una lista: sus dos primeras líneas, «# Nombre» y «# Descripción»
+function cabeceraLista($id) {
+    $cabecera = ['nombre' => ucfirst((string) $id), 'descripcion' => ''];
     $ruta = archivoLista($id);
     $f = $ruta ? @fopen($ruta, 'r') : false;
-    $linea = $f ? (string) fgets($f) : '';
-    if ($f) fclose($f);
-    $linea = trim(preg_replace('/^\xEF\xBB\xBF/', '', $linea));
-    if ($linea !== '' && $linea[0] === '#' && trim(substr($linea, 1)) !== '') return trim(substr($linea, 1));
-    return ucfirst((string) $id);
+    if (!$f) return $cabecera;
+    $primera = trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) fgets($f)));
+    $segunda = trim((string) fgets($f));
+    fclose($f);
+    if ($primera === '' || $primera[0] !== '#') return $cabecera;
+    if (trim(substr($primera, 1)) !== '') $cabecera['nombre'] = trim(substr($primera, 1));
+    if ($segunda !== '' && $segunda[0] === '#') $cabecera['descripcion'] = trim(substr($segunda, 1));
+    return $cabecera;
+}
+
+function nombreLista($id) {
+    return cabeceraLista($id)['nombre'];
 }
 
 // Todas las listas, [id => nombre]: la general primero y las demás por nombre
@@ -81,11 +90,14 @@ function cargarPalabras($id = LISTA_GENERAL) {
     return $ruta ? limpiarPalabras(file_get_contents($ruta)) : [];
 }
 
-// Guardar las palabras de una lista, conservando su nombre
+// Guardar las palabras de una lista, conservando su nombre y su descripción
 function guardarPalabras($contenido, $id = LISTA_GENERAL) {
     $ruta = archivoLista($id);
     if (!$ruta) return false;
-    $texto = '# ' . nombreLista($id) . "\n" . implode("\n", limpiarPalabras($contenido)) . "\n";
+    $cabecera = cabeceraLista($id);
+    $texto = '# ' . $cabecera['nombre'] . "\n"
+        . ($cabecera['descripcion'] !== '' ? '# ' . $cabecera['descripcion'] . "\n" : '')
+        . implode("\n", limpiarPalabras($contenido)) . "\n";
     return file_put_contents($ruta, $texto, LOCK_EX) !== false;
 }
 

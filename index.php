@@ -33,11 +33,13 @@ header('Cache-Control: no-cache');
             <h2>Crear partida</h2>
             <label class="campo" for="nombre-crear">Tu nombre</label>
             <input id="nombre-crear" type="text" class="textInput" maxlength="20" autocomplete="nickname">
-            <label class="campo" for="tema">Tema de las palabras</label>
-            <select id="tema" class="textInput">
-                <option value="general">General</option>
-            </select>
-            <p class="suave nota">Con un tema, la mayoría de las palabras son de ese tema y alguna es general.</p>
+            <fieldset class="temas">
+                <legend class="campo">Temas de las palabras</legend>
+                <div id="temas-crear">
+                    <label class="tema-opcion"><input type="checkbox" value="general" checked> <span><strong>General</strong></span></label>
+                </div>
+            </fieldset>
+            <p class="suave nota">Si marcas varios, en cada ronda la palabra sale de uno de ellos al azar.</p>
             <button id="crear-btn" type="button" class="btn btn-main">Crear partida</button>
             <button type="button" class="btn btn-gray volver">Volver</button>
         </section>
@@ -73,7 +75,7 @@ header('Cache-Control: no-cache');
 
             <h3>Preparar la partida</h3>
             <ol>
-                <li>Una persona pulsa <strong>Crear partida</strong>, escribe su nombre y elige un tema. Será el anfitrión.</li>
+                <li>Una persona pulsa <strong>Crear partida</strong>, escribe su nombre y marca los temas. Será el anfitrión.</li>
                 <li>Le sale un código de 6 números y un QR. Los demás escanean el QR con la cámara del móvil, o pulsan <strong>Unirme a una partida</strong> y escriben el código.</li>
                 <li>Hacen falta al menos 3 jugadores, pero es más divertido a partir de 4.</li>
             </ol>
@@ -98,7 +100,7 @@ header('Cache-Control: no-cache');
             <p>Se juegan las rondas que queráis. Gana quien tenga más puntos cuando el anfitrión termine la partida.</p>
 
             <h3>Temas</h3>
-            <p>Al crear la partida se puede elegir un tema: películas, series, música… La mayoría de las palabras serán de ese tema y alguna será general, para que haya sorpresas. El anfitrión puede cambiar el tema entre rondas.</p>
+            <p>Al crear la partida se marcan los temas con los que jugar: general, películas, series, música… Si se marca solo uno, todas las palabras son de ese tema. Si se marcan varios, en cada ronda la palabra sale de uno de ellos al azar, con las mismas posibilidades para cada tema. El anfitrión puede cambiar los temas entre rondas.</p>
 
             <h3>Más cosas</h3>
             <ul>

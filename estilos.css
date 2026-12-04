@@ -42,7 +42,7 @@ h2 { margin: 18px 0 10px; font-size: 21px; text-align: center; }
 }
 .codigoInput { font-size: 28px; letter-spacing: 6px; text-align: center; font-weight: bold; }
 select.textInput { appearance: auto; }
-label.campo { display: block; margin: 6px 0 4px; font-size: 15px; font-weight: bold; }
+.campo { display: block; margin: 6px 0 4px; padding: 0; font-size: 15px; font-weight: bold; }
 .nota { margin: 0 0 14px; }
 
 .btn {
@@ -135,3 +135,19 @@ textarea.palabras { width: 100%; height: 300px; padding: 10px; font-size: 16px; 
 .instrucciones li { margin-bottom: 5px; }
 .instrucciones .consejo { padding: 10px 12px; background: rgb(255 248 205); border-radius: 8px; font-size: 15px; }
 .instrucciones .btn { margin-top: 18px; }
+
+/* Casillas de temas */
+fieldset.temas { border: 0; padding: 0; margin: 0 0 6px; min-width: 0; }
+.tema-opcion {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 12px; margin-bottom: 6px;
+    background: #fff; border: 1px solid rgb(213 217 217); border-radius: 8px;
+    cursor: pointer;
+}
+.tema-opcion:has(input:checked) { border-color: rgb(216 78 196); background: rgb(253 243 251); }
+.tema-opcion input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: rgb(216 78 196); }
+.tema-opcion .cuenta { color: rgb(110 115 115); font-size: 15px; }
+.tema-opcion small { display: block; margin-top: 2px; color: rgb(110 115 115); font-size: 14px; line-height: 1.35; }
+details.cambiar-temas { margin: 4px 0 8px; }
+details.cambiar-temas summary { cursor: pointer; text-align: center; color: rgb(110 115 115); font-size: 15px; padding: 6px 0 10px; }
+details.cambiar-temas summary strong { color: rgb(15 17 17); }

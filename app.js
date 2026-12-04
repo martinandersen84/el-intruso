@@ -5,7 +5,7 @@
 const INTERVALO_MS = 1500;
 const CLAVE_SESION = 'intruso.sesion';
 const CLAVE_NOMBRE = 'intruso.nombre';
-const CLAVE_TEMA = 'intruso.tema';
+const CLAVE_TEMAS = 'intruso.temas';
 const CIFRAS = 6;
 const SECCIONES = ['menu', 'crear', 'unirse', 'enlace', 'instrucciones', 'partida'];
 
@@ -15,7 +15,8 @@ let ultimoJson = '';
 let temporizador = null;
 let pidiendo = false;
 let palabraVisible = { ronda: -1, visible: false };
-let temas = [];           // [{ id, nombre }]
+let listas = [];          // temas que se pueden elegir: [{ id, nombre, descripcion, palabras }]
+let temasAbierto = false; // si el anfitrión tiene desplegada la lista para cambiar los temas
 let codigoEnlace = null;  // código que venía en el enlace o el QR (?p=)
 let vinoDelMenu = false;  // para que «Volver» vuelva atrás en el historial
 
@@ -173,16 +174,46 @@ function formatearCodigo(codigo) {
     return codigo.slice(0, 3) + '\u2009' + codigo.slice(3);
 }
 
-// Tema de la partida: el anfitrión puede cambiarlo entre rondas; los demás lo ven
-function lineaTema() {
-    if (!estado.soyAnfitrion || temas.length < 2) {
-        return el('p', { class: 'suave centro' }, 'Tema: ', el('strong', {}, estado.temaNombre));
+// ['A', 'B', 'C'] → «A, B y C»
+function enumerar(nombres) {
+    return nombres.length > 1 ? nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1] : (nombres[0] || '');
+}
+
+// Una casilla por tema, con su número de palabras y su descripción
+function casillasTemas(elegidos, alCambiar) {
+    return listas.map(l => el('label', { class: 'tema-opcion' },
+        el('input', { type: 'checkbox', value: l.id, checked: elegidos.includes(l.id), onchange: alCambiar }),
+        el('span', {},
+            el('strong', {}, l.nombre), ' ', el('span', { class: 'cuenta' }, '(' + l.palabras + ')'),
+            l.descripcion ? el('small', {}, l.descripcion) : null),
+    ));
+}
+
+function temasMarcados(contenedor) {
+    return [...contenedor.querySelectorAll('input[type=checkbox]:checked')].map(c => c.value);
+}
+
+// Temas de la partida: todos los ven; el anfitrión puede cambiarlos entre rondas
+function lineaTemas() {
+    const texto = (estado.temas.length > 1 ? 'Temas: ' : 'Tema: ');
+    const nombres = enumerar(estado.temasNombres.length ? estado.temasNombres : ['General']);
+    if (!estado.soyAnfitrion || !listas.length) {
+        return el('p', { class: 'suave centro' }, texto, el('strong', {}, nombres));
     }
-    const selector = el('select', {
-        class: 'textInput', id: 'tema-partida',
-        onchange: e => accionPartida('tema', { tema: e.target.value }),
-    }, temas.map(t => el('option', { value: t.id, selected: t.id === estado.tema }, t.nombre)));
-    return [el('label', { class: 'campo', for: 'tema-partida' }, 'Tema de las palabras'), selector];
+    const contenedor = el('div', {});
+    contenedor.append(...casillasTemas(estado.temas, e => {
+        const marcados = temasMarcados(contenedor);
+        if (!marcados.length) {
+            e.target.checked = true;
+            mostrarError('Elige al menos un tema.');
+            return;
+        }
+        accionPartida('temas', { temas: marcados });
+    }));
+    return el('details', {
+        class: 'temas cambiar-temas', open: temasAbierto,
+        ontoggle: e => { temasAbierto = e.target.open; },
+    }, el('summary', {}, texto, el('strong', {}, nombres)), contenedor);
 }
 
 function urlPartida() {
@@ -226,7 +257,7 @@ function pantallaSala() {
         qr,
         el('p', { class: 'suave centro' }, 'Que los demás escaneen el QR con la cámara, o que entren en ', location.host + location.pathname, ', pulsen «Unirme a una partida» y escriban el código.'),
         el('button', { class: 'btn btn-gray', onclick: compartir }, 'Compartir enlace'),
-        lineaTema(),
+        lineaTemas(),
         el('h2', {}, 'Jugadores (' + estado.jugadores.length + ')'),
         listaJugadores({ quitar: true }),
         estado.soyAnfitrion
@@ -328,7 +359,7 @@ function pantallaResultado() {
         bloqueResultado(),
         el('h2', {}, 'Puntos'),
         listaJugadores({ puntos: true, quitar: true }),
-        estado.soyAnfitrion ? lineaTema() : null,
+        estado.soyAnfitrion ? lineaTemas() : null,
         estado.soyAnfitrion
             ? [
                 el('button', { class: 'btn btn-main', disabled: estado.jugadores.length < estado.minJugadores, onclick: () => accionPartida('empezar') }, 'Siguiente ronda'),
@@ -434,9 +465,13 @@ async function enviar(boton, peticion) {
 function crear() {
     const nombre = leerNombre('nombre-crear');
     if (!nombre) return;
-    const tema = $('tema').value;
-    localStorage.setItem(CLAVE_TEMA, tema);
-    enviar('crear-btn', () => api('crear', { nombre, tema }));
+    const temas = temasMarcados($('temas-crear'));
+    if (!temas.length) {
+        mostrarError('Elige al menos un tema.');
+        return;
+    }
+    localStorage.setItem(CLAVE_TEMAS, JSON.stringify(temas));
+    enviar('crear-btn', () => api('crear', { nombre, temas }));
 }
 
 function unirse() {
@@ -488,15 +523,19 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sondear();
 });
 
-// Lista de temas para el desplegable de «Crear partida» y el del anfitrión
+// Temas para las casillas de «Crear partida» y las del anfitrión. Se marcan los que se
+// eligieron la última vez (o la general, la primera vez).
 async function cargarTemas() {
     try {
-        temas = (await api('temas')).temas || [];
+        listas = (await api('listas')).listas || [];
     } catch (e) {
         return;   // sin lista, se juega con la general
     }
-    const guardado = localStorage.getItem(CLAVE_TEMA);
-    $('tema').replaceChildren(...temas.map(t => el('option', { value: t.id, selected: t.id === guardado }, t.nombre)));
+    let guardados = [];
+    try { guardados = JSON.parse(localStorage.getItem(CLAVE_TEMAS)) || []; } catch (e) { /* nada guardado */ }
+    guardados = guardados.filter(id => listas.some(l => l.id === id));
+    if (!guardados.length) guardados = [listas[0] ? listas[0].id : 'general'];
+    $('temas-crear').replaceChildren(...casillasTemas(guardados, null));
     if (estado) { ultimoJson = ''; pintar(estado); }
 }
 

@@ -26,7 +26,6 @@ const VENTANA_CREADAS = 3600;       // ...en una hora
 define('DIR_PARTIDAS', rtrim((string) config('dir_partidas', __DIR__ . '/partidas'), '/\\'));
 define('DIR_LIMITES', DIR_PARTIDAS . '/.limites');
 define('MINUTOS_INACTIVIDAD', max(5, (int) config('minutos_inactividad', 120)));
-define('PORCENTAJE_TEMA', min(100, max(0, (int) config('porcentaje_tema', 70))));
 
 function responder($datos, $estado = 200) {
     http_response_code($estado);
@@ -97,7 +96,9 @@ function conPartida($codigo, callable $cambiar, $escribir = true) {
         fclose($f);
         fallo('La partida está dañada.', 500);
     }
-    $p += ['tema' => LISTA_GENERAL];
+    // Las partidas de antes de poder elegir varios temas guardaban uno solo
+    if (!isset($p['temas'])) $p['temas'] = [$p['tema'] ?? LISTA_GENERAL];
+    unset($p['tema']);
     $antes = $p;
     $resultado = $cambiar($p);
     if ($escribir && !empty($p['borrar'])) {
@@ -235,14 +236,33 @@ function enRonda($p) {
 // ---------------------------------------------------------------------------
 // Temas y palabras
 
-// El tema pedido si existe; si no, la lista general
-function temaValido($tema) {
-    $tema = (string) $tema;
-    return archivoLista($tema) ? $tema : LISTA_GENERAL;
+// De los temas pedidos, los que existen, sin repetir
+function temasValidos($temas) {
+    $validos = [];
+    foreach ((array) $temas as $tema) {
+        if (is_string($tema) && archivoLista($tema) && !in_array($tema, $validos, true)) $validos[] = $tema;
+    }
+    return $validos;
 }
 
-function nombreTema($tema) {
-    return archivoLista($tema) ? nombreLista($tema) : nombreLista(LISTA_GENERAL);
+// Las palabras de cada tema elegido, [tema => palabras]. Una palabra que está en varios
+// temas cuenta solo para uno, y antes para un tema concreto que para la lista general.
+function listasDeLaPartida(array $temas) {
+    $orden = array_values(array_diff($temas, [LISTA_GENERAL]));
+    if (in_array(LISTA_GENERAL, $temas, true)) $orden[] = LISTA_GENERAL;
+    $vistas = [];
+    $listas = [];
+    foreach ($orden as $tema) {
+        $propias = [];
+        foreach (cargarPalabras($tema) as $palabra) {
+            $clave = minusculas($palabra);
+            if (isset($vistas[$clave])) continue;
+            $vistas[$clave] = true;
+            $propias[] = $palabra;
+        }
+        if ($propias) $listas[$tema] = $propias;
+    }
+    return $listas;
 }
 
 // Elige una palabra de la lista sin repetir las ya usadas en la partida.
@@ -258,19 +278,14 @@ function elegirPalabra(array $lista, array &$usadas) {
     return $palabra;
 }
 
-// La palabra de la ronda. Con un tema, PORCENTAJE_TEMA de cada 100 rondas sale del
-// tema y el resto de la lista general.
+// La palabra de la ronda: primero se elige al azar uno de los temas de la partida, todos
+// con las mismas posibilidades aunque tengan más o menos palabras, y luego una palabra suya
 function palabraDeRonda(&$p) {
-    $general = cargarPalabras(LISTA_GENERAL);
-    $tema = $p['tema'] !== LISTA_GENERAL ? cargarPalabras($p['tema']) : [];
-    if ($tema) {
-        // Las palabras del tema no cuentan como generales
-        $delTema = array_flip(array_map('minusculas', $tema));
-        $general = array_values(array_filter($general, function ($w) use ($delTema) { return !isset($delTema[minusculas($w)]); }));
-    }
-    if (!$general && !$tema) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
-    $usarTema = $tema && (!$general || random_int(1, 100) <= PORCENTAJE_TEMA);
-    return elegirPalabra($usarTema ? $tema : $general, $p['usadas']);
+    $listas = listasDeLaPartida($p['temas']);
+    if (!$listas) $listas = listasDeLaPartida([LISTA_GENERAL]);   // si se borraron sus temas
+    if (!$listas) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
+    $temas = array_keys($listas);
+    return elegirPalabra($listas[$temas[random_int(0, count($temas) - 1)]], $p['usadas']);
 }
 
 // ---------------------------------------------------------------------------
@@ -375,8 +390,8 @@ function vista($p, $id) {
         'codigo' => $p['codigo'],
         'fase' => $p['fase'],
         'ronda' => $p['ronda'],
-        'tema' => $p['tema'],
-        'temaNombre' => nombreTema($p['tema']),
+        'temas' => $p['temas'],
+        'temasNombres' => array_map('nombreLista', temasValidos($p['temas'])),
         'yo' => $id,
         'soyAnfitrion' => $p['anfitrion'] === $id,
         'anfitrion' => jugador($p, $p['anfitrion'])['nombre'],
@@ -426,15 +441,17 @@ prepararCarpeta();
 limpiarPartidas();
 
 switch ($accion) {
-    case 'temas':
-        $temas = [];
-        foreach (listasDePalabras() as $id => $nombre) $temas[] = ['id' => $id, 'nombre' => $nombre];
-        responder(['temas' => $temas]);
+    case 'listas':       // los temas que se pueden elegir, con su descripción y cuántas palabras tienen
+        $listas = [];
+        foreach (listasDePalabras() as $id => $nombre) {
+            $listas[] = ['id' => $id, 'nombre' => $nombre, 'descripcion' => cabeceraLista($id)['descripcion'], 'palabras' => count(cargarPalabras($id))];
+        }
+        responder(['listas' => $listas]);
 
     case 'crear':
         $nombre = limpiarNombre($entrada['nombre'] ?? '');
-        $tema = temaValido($entrada['tema'] ?? LISTA_GENERAL);
-        if (!cargarPalabras(LISTA_GENERAL) && !cargarPalabras($tema)) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
+        $temas = temasValidos($entrada['temas'] ?? [LISTA_GENERAL]) ?: [LISTA_GENERAL];
+        if (!listasDeLaPartida($temas) && !listasDeLaPartida([LISTA_GENERAL])) fallo('No hay palabras. Añade alguna en «Editar palabras».', 500);
         if (limites()['creadas'] >= LIMITE_CREADAS) fallo('Has creado muchas partidas seguidas. Espera un rato y vuelve a probar.', 429);
         if (count(glob(DIR_PARTIDAS . '/*.json') ?: []) >= MAX_PARTIDAS) fallo('Hay demasiadas partidas abiertas ahora mismo. Prueba en un rato.', 503);
         // Buscar un código libre; el archivo se crea con 'x' para no pisar otro igual
@@ -450,7 +467,7 @@ switch ($accion) {
         $p = [
             'codigo' => $codigo,
             'creada' => time(),
-            'tema' => $tema,
+            'temas' => $temas,
             'fase' => 'sala',
             'ronda' => 0,
             'anfitrion' => 'j1',
@@ -493,9 +510,9 @@ switch ($accion) {
     case 'resultado':    // cerrar la votación aunque falte alguien
     case 'terminar':     // terminar la partida
     case 'otra':         // jugar otra partida con los mismos, con los puntos a cero
-    case 'tema':         // cambiar el tema de las palabras (entre rondas)
-        $tema = (string) ($entrada['tema'] ?? '');
-        responder(conPartida($codigo, function (&$p) use ($token, $accion, $tema) {
+    case 'temas':        // cambiar los temas de las palabras (entre rondas)
+        $temas = temasValidos($entrada['temas'] ?? []);
+        responder(conPartida($codigo, function (&$p) use ($token, $accion, $temas) {
             $id = idPorToken($p, $token);
             soloAnfitrion($p, $id);
             switch ($accion) {
@@ -527,10 +544,10 @@ switch ($accion) {
                     $p['ultimo'] = null;
                     $p['aviso'] = null;
                     break;
-                case 'tema':
-                    if (in_array($p['fase'], ['ronda', 'votacion'], true)) fallo('El tema se cambia entre rondas.');
-                    if (!archivoLista($tema)) fallo('Ese tema no existe.');
-                    $p['tema'] = $tema;
+                case 'temas':
+                    if (in_array($p['fase'], ['ronda', 'votacion'], true)) fallo('Los temas se cambian entre rondas.');
+                    if (!$temas) fallo('Elige al menos un tema.');
+                    $p['temas'] = $temas;
                     break;
             }
             return vista($p, $id);

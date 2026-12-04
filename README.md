@@ -6,7 +6,7 @@ Se juega en **https://intruso.martinandersen.es**.
 
 ## Cómo se juega
 
-1. Una persona entra en la web, pulsa **Crear partida**, escribe su nombre y elige un tema. Le salen un código de 6 números y un QR.
+1. Una persona entra en la web, pulsa **Crear partida**, escribe su nombre y marca los temas con los que jugar. Le salen un código de 6 números y un QR.
 2. Los demás escanean el QR con la cámara del móvil (se abre la web lista para poner el nombre y entrar) o pulsan **Unirme a una partida** y escriben el código.
 3. Con 3 o más jugadores, quien creó la partida pulsa **Empezar**. Cada uno toca su tarjeta para ver su palabra; el intruso ve «Eres el intruso».
 4. Por turnos, cada uno dice algo relacionado con la palabra sin decirla. La web indica quién empieza.
@@ -20,18 +20,19 @@ También está el modo original, **un solo móvil** que pasa de mano en mano (`u
 
 ## Palabras y temas
 
-Las palabras están en la carpeta `palabras/`, un archivo `.txt` por lista, con una palabra por línea. La primera línea es el nombre que se ve en la web:
+Las palabras están en la carpeta `palabras/`, un archivo `.txt` por tema, con una palabra por línea. La primera línea es el nombre del tema y la segunda, una descripción corta; las dos se ven en la web al crear la partida:
 
 ```
 # Películas
+# Títulos, personajes, actores y directores de cine.
 Titanic
 Star Wars
 ...
 ```
 
-- `general.txt` es la lista general, la de las partidas sin tema.
-- Cada otro archivo es un tema (`peliculas.txt`, `series.txt`, `musica.txt`, `deportes.txt`, `comida.txt`). En una partida con tema, 70 de cada 100 palabras salen del tema y el resto de la general (`porcentaje_tema` en `config.php`).
-- Para añadir un tema basta con subir un archivo nuevo con su `# Nombre` en la primera línea; el nombre del archivo solo puede llevar minúsculas sin tildes, números, `-` y `_`.
+- Los temas son `general.txt` (un poco de todo), `peliculas.txt`, `series.txt`, `musica.txt` y `deportes.txt`.
+- Al crear la partida se marcan los temas con los que jugar, y el anfitrión puede cambiarlos entre rondas. Con varios temas, en cada ronda se elige primero uno al azar, todos con las mismas posibilidades aunque tengan más o menos palabras, y luego una palabra suya. Una palabra que está en dos temas marcados cuenta solo para uno.
+- Para añadir un tema basta con subir un archivo nuevo con su `# Nombre` y su `# Descripción` en las dos primeras líneas; el nombre del archivo solo puede llevar minúsculas sin tildes, números, `-` y `_`. Para quitar un tema, se borra su archivo.
 - Las listas se pueden editar desde `editar.php` (con contraseña) o directamente en el servidor. En una partida no se repiten palabras hasta que se han usado todas.
 
 ## Archivos

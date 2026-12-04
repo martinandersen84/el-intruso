@@ -1,4 +1,5 @@
 # Deportes
+# Deportes, deportistas, equipos, competiciones y cosas del juego.
 Ajedrez
 Árbitro
 Atlético de Madrid

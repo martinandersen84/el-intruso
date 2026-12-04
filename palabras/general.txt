@@ -1,4 +1,5 @@
 # General
+# Un poco de todo: animales, lugares, objetos, profesiones, marcas y famosos.
 Abeja
 Aeropuerto
 Ajedrez
